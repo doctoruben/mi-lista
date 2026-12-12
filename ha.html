@@ -154,7 +154,7 @@
     grid.querySelectorAll('.list').forEach(l => scroll[l.dataset.c] = l.scrollTop);
 
     grid.innerHTML = Object.keys(cats).map(c => {
-      const arr = groups[c].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      const arr = groups[c].sort((a, b) => ((pending[b.k] ? 1 : 0) - (pending[a.k] ? 1 : 0)) || a.name.localeCompare(b.name, 'es'));
       const rows = arr.map(a => {
         const q = pending[a.k];
         return `<label class="row${q ? ' on' : ''}"><input type="checkbox" data-k="${esc(a.k)}" data-n="${esc(a.name)}" data-c="${esc(c)}"${q ? ' checked' : ''} /><span>${esc(a.name)}${q > 1 ? `<b class="q">×${q}</b>` : ''}</span></label>`;
