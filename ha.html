@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#1e293b" />
+<title>Lista NET - Categorías</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { background: #1e293b; color: #f1f5f9; font-family: 'Nunito', system-ui, sans-serif; overflow: hidden; }
+  #app { display: none; height: 100%; flex-direction: column; padding: 6px; gap: 6px; }
+  .top { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12px; font-weight: 800; color: #64748b; flex-shrink: 0; }
+  .top .n { color: #fbbf24; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #475569; }
+  .dot.ok { background: #4ade80; }
+  .dot.err { background: #f87171; }
+  .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+  .box { display: flex; flex-direction: column; min-height: 0; background: #0f172a; border: 1px solid #334155; border-radius: 12px; overflow: hidden; }
+  .box h2 { flex-shrink: 0; font-size: 13px; font-weight: 900; padding: 7px 8px; line-height: 1.2; border-bottom: 2px solid var(--c); color: var(--c); }
+  .list { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px 0; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 7px 8px; font-size: 14px; font-weight: 700; cursor: pointer; border-bottom: 1px solid #1e293b; }
+  .row input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--c); }
+  .row span { min-width: 0; word-break: break-word; }
+  .row.on { background: #1e293b; }
+  .q { background: #334155; color: #94a3b8; border-radius: 6px; padding: 0 5px; font-size: 11px; margin-left: 4px; }
+  .empty { padding: 10px 8px; font-size: 12px; color: #475569; }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-thumb { background: #475569; border-radius: 2px; }
+
+  .login { display: none; height: 100%; align-items: center; justify-content: center; padding: 16px; }
+  .card { width: 100%; max-width: 360px; background: #0f172a; border: 1px solid #334155; border-radius: 20px; padding: 22px; }
+  .card h1 { font-size: 20px; margin-bottom: 14px; }
+  .card input, .card button { width: 100%; border-radius: 10px; padding: 11px 12px; font-size: 15px; font-family: inherit; margin-bottom: 10px; }
+  .card input { background: #1e293b; border: 1px solid #334155; color: #f1f5f9; outline: none; }
+  .card button { background: #fbbf24; color: #78350f; border: none; font-weight: 900; cursor: pointer; }
+  .card button.alt { background: #1e293b; color: #f1f5f9; border: 1px solid #334155; text-align: left; }
+  #err { color: #f87171; font-size: 13px; font-weight: 700; margin-bottom: 8px; display: none; }
+
+  @media (max-width: 560px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+
+<div class="login" id="login">
+  <div class="card">
+    <h1>Lista NET</h1>
+    <div id="loginForm">
+      <input id="u" placeholder="Usuario" autocapitalize="none" autocomplete="username" />
+      <input id="p" type="password" placeholder="Contraseña" autocomplete="current-password" />
+      <div id="err">Usuario o contraseña incorrectos</div>
+      <button onclick="doLogin()">Entrar</button>
+    </div>
+    <div id="picker" style="display:none"></div>
+  </div>
+</div>
+
+<div id="app">
+  <div class="top">
+    <div class="dot" id="dot"></div>
+    <span id="listName"></span>
+    <span><span class="n" id="cnt">0</span> en la cesta</span>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script type="module">
+  import { initializeApp, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, onValue, set, push, remove, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+  const FB_CONFIG = {
+    apiKey: 'AIzaSyBnmTgJYFsFAFWnGyaDZRUxOZGnL5SE1QA',
+    projectId: 'lista-compra-9d6f5',
+    appId: '1:241322134457:web:1b765857911f94d69cc468',
+    authDomain: 'lista-compra-9d6f5.firebaseapp.com',
+    databaseURL: 'https://lista-compra-9d6f5-default-rtdb.europe-west1.firebasedatabase.app'
+  };
+
+  const OTROS = "🛒 Otros";
+  const OTROS_COLOR = ["#94a3b8", "#1e293b"];
+  let app; try { app = initializeApp(FB_CONFIG); } catch (e) { app = getApp(); }
+  const db = getDatabase(app);
+  const auth = getAuth(app);
+
+  let base = '', items = {}, history = {}, cats = {};
+  const key = n => n.toLowerCase().replace(/[^a-z0-9áéíóúüñ]/g, '_');
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function loadSession() { try { return JSON.parse(localStorage.getItem('mlSession') || 'null'); } catch (e) { return null; } }
+  function saveSession(s) { try { localStorage.setItem('mlSession', JSON.stringify(s)); } catch (e) {} }
+
+  // ── Acceso ──
+  onAuthStateChanged(auth, async (u) => {
+    if (!u) { show('login'); return; }
+    const user = u.email.split('@')[0];
+    const s = loadSession();
+    if (s && s.user === user && s.lista) { start(s.lista); return; }
+    onValue(ref(db, `usuarios_config/${user}`), (snap) => {
+      const d = snap.val() || {};
+      const listas = Array.isArray(d.listas) ? d.listas : (d.lista ? [d.lista] : []);
+      if (listas.length === 1) { saveSession({ user, lista: listas[0] }); start(listas[0]); return; }
+      show('login');
+      document.getElementById('loginForm').style.display = 'none';
+      const pk = document.getElementById('picker');
+      pk.style.display = 'block';
+      pk.innerHTML = listas.map(l => `<button class="alt" data-l="${esc(l)}">📋 ${esc(l)}</button>`).join('');
+      pk.querySelectorAll('button').forEach(b => b.onclick = () => { saveSession({ user, lista: b.dataset.l }); start(b.dataset.l); });
+    }, { onlyOnce: true });
+  });
+
+  window.doLogin = async function () {
+    const user = document.getElementById('u').value.trim().toLowerCase();
+    const pass = document.getElementById('p').value.trim();
+    if (!user || !pass) return;
+    document.getElementById('err').style.display = 'none';
+    try { await signInWithEmailAndPassword(auth, `${user}@milista.app`, pass); }
+    catch (e) { document.getElementById('err').style.display = 'block'; }
+  };
+
+  function show(w) {
+    document.getElementById('login').style.display = w === 'login' ? 'flex' : 'none';
+    document.getElementById('app').style.display = w === 'app' ? 'flex' : 'none';
+  }
+
+  // ── Datos ──
+  function start(lista) {
+    base = `listas/${lista}`;
+    document.getElementById('listName').textContent = `📋 ${lista}`;
+    show('app');
+    onValue(ref(db, `${base}/categories`), s => { cats = {}; Object.entries(s.val() || {}).forEach(([k, c]) => { const n = decodeURIComponent(k); if (n !== OTROS) cats[n] = c; }); cats[OTROS] = OTROS_COLOR; render(); });
+    onValue(ref(db, `${base}/history`), s => { history = s.val() || {}; render(); });
+    onValue(ref(db, `${base}/items`), s => { items = s.val() || {}; setDot('ok'); render(); }, () => setDot('err'));
+  }
+  function setDot(c) { document.getElementById('dot').className = 'dot ' + c; }
+
+  // ── Pintar ──
+  function render() {
+    const catalog = {};
+    Object.values(history).forEach(h => { if (h.name) catalog[key(h.name)] = { name: h.name, category: h.category }; });
+    Object.values(items).forEach(i => { if (i.name && !catalog[key(i.name)]) catalog[key(i.name)] = { name: i.name, category: i.category }; });
+
+    const pending = {};
+    Object.values(items).forEach(i => { if (!i.checked) pending[key(i.name)] = (pending[key(i.name)] || 0) + (i.qty || 1); });
+
+    const groups = {};
+    Object.keys(cats).forEach(c => groups[c] = []);
+    Object.entries(catalog).forEach(([k, a]) => { const c = cats[a.category] ? a.category : OTROS; groups[c].push({ k, name: a.name }); });
+
+    document.getElementById('cnt').textContent = Object.keys(pending).length;
+    const grid = document.getElementById('grid');
+    const scroll = {};
+    grid.querySelectorAll('.list').forEach(l => scroll[l.dataset.c] = l.scrollTop);
+
+    grid.innerHTML = Object.keys(cats).map(c => {
+      const arr = groups[c].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      const rows = arr.map(a => {
+        const q = pending[a.k];
+        return `<label class="row${q ? ' on' : ''}"><input type="checkbox" data-k="${esc(a.k)}" data-n="${esc(a.name)}" data-c="${esc(c)}"${q ? ' checked' : ''} /><span>${esc(a.name)}${q > 1 ? `<b class="q">×${q}</b>` : ''}</span></label>`;
+      }).join('');
+      return `<div class="box" style="--c:${cats[c][0]}"><h2>${esc(c)}</h2><div class="list" data-c="${esc(c)}">${rows || '<div class="empty">Sin artículos</div>'}</div></div>`;
+    }).join('');
+
+    grid.querySelectorAll('.list').forEach(l => { if (scroll[l.dataset.c]) l.scrollTop = scroll[l.dataset.c]; });
+    grid.querySelectorAll('input').forEach(cb => cb.onchange = () => toggle(cb));
+  }
+
+  // ── Marcar / desmarcar ──
+  function toggle(cb) {
+    const k = cb.dataset.k, name = cb.dataset.n, category = cb.dataset.c;
+    const mine = Object.entries(items).filter(([, i]) => key(i.name) === k);
+    if (cb.checked) {
+      if (mine.some(([, i]) => !i.checked)) return;
+      const bought = mine.find(([, i]) => i.checked);
+      if (bought) { update(ref(db, `${base}/items/${bought[0]}`), { checked: false, ts: Date.now() }); return; }
+      const h = history[k] || {};
+      const data = { name, category, checked: false, qty: 1, ts: Date.now() };
+      if (h.image) data.image = h.image;
+      push(ref(db, `${base}/items`), data);
+      set(ref(db, `${base}/history/${k}`), { ...h, name, category, count: (h.count || 0) + 1 });
+    } else {
+      mine.filter(([, i]) => !i.checked).forEach(([id]) => remove(ref(db, `${base}/items/${id}`)));
+    }
+  }
+</script>
+</body>
+</html>
