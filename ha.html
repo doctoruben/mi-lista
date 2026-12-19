@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#000000" />
+<title>Lista NET - Categorías</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { background: #000; color: #1c1c1c; font-family: 'Nunito', system-ui, sans-serif; overflow: hidden; }
+  #app { display: none; height: 100%; flex-direction: column; padding: 6px; gap: 6px; }
+  .top { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12px; font-weight: 800; color: rgba(255,255,255,.75); flex-shrink: 0; }
+  .top .n { color: #00e5ff; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #475569; }
+  .dot.ok { background: #4ade80; }
+  .dot.err { background: #f87171; }
+  .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 2), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+  .box { display: flex; flex-direction: column; min-height: 0; background: linear-gradient(135deg, rgba(231,231,211,1), rgba(255,255,255,1)); border: 1px solid rgba(0,229,255,.55); box-shadow: 0 0 16px rgba(0,229,255,.30), inset 0 0 18px rgba(0,229,255,.08); border-radius: 14px; overflow: hidden; }
+  .box.big { grid-column: 1; grid-row: 1 / span var(--rows, 2); }
+  .cell { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  .cell .box { flex: 1; }
+  .add { flex-shrink: 0; height: 46px; font-family: inherit; font-size: 15px; font-weight: 900; color: #1c1c1c; cursor: pointer; background: linear-gradient(135deg, rgba(231,231,211,1), rgba(255,255,255,1)); border: 1px solid rgba(0,229,255,.55); box-shadow: 0 0 16px rgba(0,229,255,.30), inset 0 0 18px rgba(0,229,255,.08); border-radius: 14px; }
+  .add:active { background: rgba(0,229,255,.18); }
+  .box h2 { flex-shrink: 0; font-size: 13px; font-weight: 900; padding: 7px 8px; line-height: 1.2; border-bottom: 1px solid rgba(0,229,255,.55); color: #1c1c1c; }
+  .box h2::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; box-shadow: 0 0 6px var(--c); }
+  .list { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px 0; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 7px 8px; font-size: 14px; font-weight: 700; cursor: pointer; border-bottom: 1px solid rgba(0,0,0,.08); }
+  .row input { width: 20px; height: 20px; flex-shrink: 0; accent-color: #00acc1; }
+  .row span { min-width: 0; word-break: break-word; }
+  .row.on { background: rgba(0,229,255,.14); }
+  .q { background: rgba(0,0,0,.12); color: #475569; border-radius: 6px; padding: 0 5px; font-size: 11px; margin-left: 4px; }
+  .empty { padding: 10px 8px; font-size: 12px; color: #6b7280; }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,172,193,.6); border-radius: 2px; }
+
+  .login { display: none; height: 100%; align-items: center; justify-content: center; padding: 16px; }
+  .card { width: 100%; max-width: 360px; background: linear-gradient(135deg, rgba(231,231,211,1), rgba(255,255,255,1)); border: 1px solid rgba(0,229,255,.55); box-shadow: 0 0 16px rgba(0,229,255,.30); border-radius: 20px; padding: 22px; }
+  .card h1 { font-size: 20px; margin-bottom: 14px; }
+  .card input, .card select, .card button { width: 100%; border-radius: 10px; padding: 11px 12px; font-size: 15px; font-family: inherit; margin-bottom: 10px; }
+  .card input, .card select { background: rgba(211,211,211,1); border: 1px solid rgba(0,229,255,.55); color: #1c1c1c; outline: none; }
+  .card button { background: #00acc1; color: #fff; border: none; font-weight: 900; cursor: pointer; }
+  .card button.alt { background: rgba(211,211,211,1); color: #1c1c1c; border: 1px solid rgba(0,229,255,.55); text-align: left; }
+  .card button.cancel { background: rgba(211,211,211,1); color: #1c1c1c; border: 1px solid rgba(0,229,255,.55); margin-bottom: 0; }
+  #err { color: #f87171; font-size: 13px; font-weight: 700; margin-bottom: 8px; display: none; }
+
+  .modal { display: none; position: fixed; inset: 0; z-index: 10; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.75); }
+  .modal.on { display: flex; }
+
+  @media (max-width: 560px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+
+<div class="login" id="login">
+  <div class="card">
+    <h1>Lista NET</h1>
+    <div id="loginForm">
+      <input id="u" placeholder="Usuario" autocapitalize="none" autocomplete="username" />
+      <input id="p" type="password" placeholder="Contraseña" autocomplete="current-password" />
+      <div id="err">Usuario o contraseña incorrectos</div>
+      <button onclick="doLogin()">Entrar</button>
+    </div>
+    <div id="picker" style="display:none"></div>
+  </div>
+</div>
+
+<div id="app">
+  <div class="top">
+    <div class="dot" id="dot"></div>
+    <span id="listName"></span>
+    <span><span class="n" id="cnt">0</span> en la cesta</span>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="card">
+    <h1>Añadir artículo</h1>
+    <input id="newName" placeholder="Nombre del artículo" autocomplete="off" />
+    <select id="newCat"></select>
+    <button onclick="confirmAdd()">Añadir</button>
+    <button class="cancel" onclick="closeAdd()">Cancelar</button>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, onValue, set, push, remove, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+  const FB_CONFIG = {
+    apiKey: 'AIzaSyBnmTgJYFsFAFWnGyaDZRUxOZGnL5SE1QA',
+    projectId: 'lista-compra-9d6f5',
+    appId: '1:241322134457:web:1b765857911f94d69cc468',
+    authDomain: 'lista-compra-9d6f5.firebaseapp.com',
+    databaseURL: 'https://lista-compra-9d6f5-default-rtdb.europe-west1.firebasedatabase.app'
+  };
+
+  const OTROS = "🛒 Otros";
+  const OTROS_COLOR = ["#94a3b8", "#1e293b"];
+  let app; try { app = initializeApp(FB_CONFIG); } catch (e) { app = getApp(); }
+  const db = getDatabase(app);
+  const auth = getAuth(app);
+
+  let base = '', items = {}, history = {}, cats = {};
+  const key = n => n.toLowerCase().replace(/[^a-z0-9áéíóúüñ]/g, '_');
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  // Categorías con tratamiento especial (se detectan por el nombre)
+  const esMascotas = c => /mascota/i.test(c);
+  const esAlim = c => /alimentaci/i.test(c);
+  const label = c => c === OTROS ? '🛒 Mascotas y otros' : c;
+  const mq = window.matchMedia('(max-width: 560px)');
+  mq.addEventListener('change', () => render());
+
+  function loadSession() { try { return JSON.parse(localStorage.getItem('mlSession') || 'null'); } catch (e) { return null; } }
+  function saveSession(s) { try { localStorage.setItem('mlSession', JSON.stringify(s)); } catch (e) {} }
+
+  // ── Acceso ──
+  onAuthStateChanged(auth, async (u) => {
+    if (!u) { show('login'); return; }
+    const user = u.email.split('@')[0];
+    const s = loadSession();
+    if (s && s.user === user && s.lista) { start(s.lista); return; }
+    onValue(ref(db, `usuarios_config/${user}`), (snap) => {
+      const d = snap.val() || {};
+      const listas = Array.isArray(d.listas) ? d.listas : (d.lista ? [d.lista] : []);
+      if (listas.length === 1) { saveSession({ user, lista: listas[0] }); start(listas[0]); return; }
+      show('login');
+      document.getElementById('loginForm').style.display = 'none';
+      const pk = document.getElementById('picker');
+      pk.style.display = 'block';
+      pk.innerHTML = listas.map(l => `<button class="alt" data-l="${esc(l)}">📋 ${esc(l)}</button>`).join('');
+      pk.querySelectorAll('button').forEach(b => b.onclick = () => { saveSession({ user, lista: b.dataset.l }); start(b.dataset.l); });
+    }, { onlyOnce: true });
+  });
+
+  window.doLogin = async function () {
+    const user = document.getElementById('u').value.trim().toLowerCase();
+    const pass = document.getElementById('p').value.trim();
+    if (!user || !pass) return;
+    document.getElementById('err').style.display = 'none';
+    try { await signInWithEmailAndPassword(auth, `${user}@milista.app`, pass); }
+    catch (e) { document.getElementById('err').style.display = 'block'; }
+  };
+
+  function show(w) {
+    document.getElementById('login').style.display = w === 'login' ? 'flex' : 'none';
+    document.getElementById('app').style.display = w === 'app' ? 'flex' : 'none';
+  }
+
+  // ── Datos ──
+  function start(lista) {
+    base = `listas/${lista}`;
+    document.getElementById('listName').textContent = `📋 ${lista}`;
+    show('app');
+    onValue(ref(db, `${base}/categories`), s => { cats = {}; Object.entries(s.val() || {}).forEach(([k, c]) => { const n = decodeURIComponent(k); if (n !== OTROS) cats[n] = c; }); cats[OTROS] = OTROS_COLOR; render(); });
+    onValue(ref(db, `${base}/history`), s => { history = s.val() || {}; render(); });
+    onValue(ref(db, `${base}/items`), s => { items = s.val() || {}; setDot('ok'); render(); }, () => setDot('err'));
+  }
+  function setDot(c) { document.getElementById('dot').className = 'dot ' + c; }
+
+  // ── Pintar ──
+  function render() {
+    const catalog = {};
+    Object.values(history).forEach(h => { if (h.name) catalog[key(h.name)] = { name: h.name, category: h.category }; });
+    Object.values(items).forEach(i => { if (i.name && !catalog[key(i.name)]) catalog[key(i.name)] = { name: i.name, category: i.category }; });
+
+    const pending = {};
+    Object.values(items).forEach(i => { if (!i.checked) pending[key(i.name)] = (pending[key(i.name)] || 0) + (i.qty || 1); });
+
+    // Las mascotas se muestran dentro del recuadro de Otros
+    const names = Object.keys(cats).filter(c => !esMascotas(c));
+    const groups = {};
+    Object.keys(cats).forEach(c => groups[c] = []);
+    Object.entries(catalog).forEach(([k, a]) => {
+      const cat = cats[a.category] ? a.category : OTROS;
+      groups[esMascotas(cat) ? OTROS : cat].push({ k, name: a.name, cat });
+    });
+
+    document.getElementById('cnt').textContent = Object.keys(pending).length;
+    const grid = document.getElementById('grid');
+
+    // Alimentación ocupa toda la primera columna; el resto se reparte en las demás
+    const cols = mq.matches ? 3 : 6;
+    const big = names.find(esAlim);
+    const rest = names.length - (big ? 1 : 0);
+    const nRows = big ? Math.max(1, Math.ceil(rest / (cols - 1))) : Math.max(1, Math.ceil(names.length / cols));
+    grid.style.setProperty('--rows', nRows);
+
+    const scroll = {};
+    grid.querySelectorAll('.list').forEach(l => scroll[l.dataset.c] = l.scrollTop);
+
+    grid.innerHTML = names.map(c => {
+      const arr = groups[c].sort((a, b) => ((pending[b.k] ? 1 : 0) - (pending[a.k] ? 1 : 0)) || a.name.localeCompare(b.name, 'es'));
+      const rowsHtml = arr.map(a => {
+        const q = pending[a.k];
+        return `<label class="row${q ? ' on' : ''}"><input type="checkbox" data-k="${esc(a.k)}" data-n="${esc(a.name)}" data-c="${esc(a.cat)}"${q ? ' checked' : ''} /><span>${esc(a.name)}${q > 1 ? `<b class="q">×${q}</b>` : ''}</span></label>`;
+      }).join('');
+      const box = `<div class="box${c === big ? ' big' : ''}" style="--c:${cats[c][0]}"><h2>${esc(label(c))}</h2><div class="list" data-c="${esc(c)}">${rowsHtml || '<div class="empty">Sin artículos</div>'}</div></div>`;
+      return c === OTROS ? `<div class="cell">${box}<button class="add" id="addBtn">➕ Añadir</button></div>` : box;
+    }).join('');
+
+    grid.querySelectorAll('.list').forEach(l => { if (scroll[l.dataset.c]) l.scrollTop = scroll[l.dataset.c]; });
+    grid.querySelectorAll('input').forEach(cb => cb.onchange = () => toggle(cb));
+    const ab = document.getElementById('addBtn');
+    if (ab) ab.onclick = () => window.openAdd();
+  }
+
+  // ── Añadir a la cesta (también usado por el botón Añadir) ──
+  function addPending(k, name, category) {
+    const mine = Object.entries(items).filter(([, i]) => key(i.name) === k);
+    if (mine.some(([, i]) => !i.checked)) return;
+    const bought = mine.find(([, i]) => i.checked);
+    if (bought) { update(ref(db, `${base}/items/${bought[0]}`), { checked: false, ts: Date.now() }); return; }
+    const h = history[k] || {};
+    const data = { name, category, checked: false, qty: 1, ts: Date.now() };
+    if (h.image) data.image = h.image;
+    push(ref(db, `${base}/items`), data);
+    set(ref(db, `${base}/history/${k}`), { ...h, name, category, count: (h.count || 0) + 1 });
+  }
+
+  // ── Marcar / desmarcar ──
+  function toggle(cb) {
+    const k = cb.dataset.k, name = cb.dataset.n, category = cb.dataset.c;
+    if (cb.checked) {
+      addPending(k, name, category);
+    } else {
+      Object.entries(items)
+        .filter(([, i]) => key(i.name) === k && !i.checked)
+        .forEach(([id]) => remove(ref(db, `${base}/items/${id}`)));
+    }
+  }
+
+  // ── Botón Añadir: artículo nuevo con nombre y categoría ──
+  window.openAdd = function () {
+    document.getElementById('newCat').innerHTML = Object.keys(cats)
+      .map(c => `<option value="${esc(c)}"${c === OTROS ? ' selected' : ''}>${esc(c)}</option>`).join('');
+    document.getElementById('newName').value = '';
+    document.getElementById('modal').classList.add('on');
+    setTimeout(() => document.getElementById('newName').focus(), 50);
+  };
+  window.closeAdd = function () { document.getElementById('modal').classList.remove('on'); };
+  window.confirmAdd = function () {
+    const name = document.getElementById('newName').value.trim();
+    const category = document.getElementById('newCat').value;
+    if (!name) { document.getElementById('newName').focus(); return; }
+    addPending(key(name), name, category);
+    window.closeAdd();
+  };
+  document.getElementById('newName').addEventListener('keydown', e => { if (e.key === 'Enter') window.confirmAdd(); });
+</script>
+</body>
+</html>
